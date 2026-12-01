@@ -1,0 +1,6 @@
+ID_pojazdu;Model_pojazdu;Kierowca;Ladownosc_kg;Baza_Miasto;Baza_Lat;Baza_Lon;Spalanie_l_100km
+AUTO-01;Fiat Ducato;Jan Kowalski;1500;Siedlce;52.1677;22.2901;9.5
+AUTO-02;Mercedes Sprinter;Piotr Nowak;2000;Siedlce;52.1677;22.2901;11.0
+AUTO-03;Renault Master;Marek Wiśniewski;1500;Siedlce;52.1677;22.2901;9.8
+AUTO-04;Iveco Daily;Tomasz Zieliński;2500;Siedlce;52.1677;22.2901;12.5
+AUTO-05;MAN TGL;Krzysztof Wójcik;3000;Siedlce;52.1677;22.2901;15.0
