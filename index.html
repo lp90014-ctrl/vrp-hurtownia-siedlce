@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VRP Hurtownia Siedlce — Optymalizator Tras Dostaw</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #059669;
+      --warning: #d97706;
+      --warning-bg: #fffbeb;
+      --danger: #dc2626;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    /* Topbar */
+    .topbar {
+      background: linear-gradient(135deg, #1e3a8a 0%, #312e81 55%, #0f172a 100%);
+      color: #f8fafc;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.25);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      width: 40px; height: 40px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 15px; color: #fff;
+      box-shadow: 0 2px 6px rgba(56, 189, 248, 0.35);
+      flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; color: #ffffff; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: #cbd5e1; }
+
+    .topbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 8px;
+      border: 1px solid transparent;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease;
+      background: var(--surface); color: var(--text);
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #047857; }
+    .btn-outline-dark {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .btn-outline-dark:hover { background: rgba(255, 255, 255, 0.18); }
+    .btn-outline { background: var(--surface); border-color: var(--border); }
+    .btn-outline:hover { background: var(--surface-2); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+
+    /* Layout */
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 18px 20px 36px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) { .container { grid-template-columns: 1fr; } }
+
+    .sidebar { display: flex; flex-direction: column; gap: 16px; }
+    .main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .card-header.hdr-blue { background: linear-gradient(90deg, #2563eb, #3b82f6); color: #fff; border-bottom: none; }
+    .card-header.hdr-emerald { background: linear-gradient(90deg, #059669, #10b981); color: #fff; border-bottom: none; }
+    .card-header.hdr-violet { background: linear-gradient(90deg, #6d28d9, #8b5cf6); color: #fff; border-bottom: none; }
+    .card-header.hdr-indigo { background: linear-gradient(90deg, #1e40af, #4338ca); color: #fff; border-bottom: none; }
+    .card-header.hdr-blue .card-title,
+    .card-header.hdr-emerald .card-title,
+    .card-header.hdr-violet .card-title,
+    .card-header.hdr-indigo .card-title { color: #ffffff; }
+    .card-title { margin: 0; font-size: 14px; font-weight: 700; }
+    .card-body { padding: 14px 16px; }
+
+    /* Forms */
+    .form-group { margin-bottom: 12px; }
+    .form-group:last-child { margin-bottom: 0; }
+    .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; }
+    .form-control {
+      width: 100%; padding: 7px 10px;
+      border: 1px solid var(--border); border-radius: 7px;
+      font-size: 13px; background: #fff; color: var(--text);
+    }
+    .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .hint { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
+
+    .file-box {
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 10px;
+      background: var(--surface-2);
+      margin-bottom: 10px;
+    }
+    .file-box label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+    .file-box input[type="file"] { width: 100%; font-size: 12px; }
+
+    /* KPI Tiles */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 1200px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-card.kpi-blue { border-top-color: #2563eb; background: linear-gradient(180deg, #eff6ff 0%, #ffffff 45%); }
+    .kpi-card.kpi-blue .kpi-value { color: #1d4ed8; }
+    .kpi-card.kpi-emerald { border-top-color: #059669; background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 45%); }
+    .kpi-card.kpi-emerald .kpi-value { color: #047857; }
+    .kpi-card.kpi-amber { border-top-color: #d97706; background: linear-gradient(180deg, #fffbeb 0%, #ffffff 45%); }
+    .kpi-card.kpi-amber .kpi-value { color: #b45309; }
+    .kpi-card.kpi-violet { border-top-color: #7c3aed; background: linear-gradient(180deg, #f5f3ff 0%, #ffffff 45%); }
+    .kpi-card.kpi-violet .kpi-value { color: #6d28d9; }
+    .kpi-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .kpi-value { font-size: 22px; font-weight: 800; margin-top: 4px; color: var(--text); }
+    .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+
+    /* Własna interaktywna mapa Canvas */
+    .map-wrap {
+      position: relative;
+      width: 100%;
+      height: 520px;
+      background: #f8fafc;
+      overflow: hidden;
+      user-select: none;
+    }
+    #vrpMap {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #vrpMap:active { cursor: grabbing; }
+
+    .map-controls {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 10;
+    }
+    .map-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.96);
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow);
+      color: var(--text);
+    }
+    .map-btn:hover { background: #fff; border-color: #94a3b8; }
+
+    .map-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.95);
+      color: #f8fafc;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      z-index: 20;
+      max-width: 270px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+      display: none;
+    }
+
+    .map-filter-bar {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .vehicle-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 12px; font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .vehicle-pill:hover { border-color: #94a3b8; }
+    .vehicle-pill.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .pill-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Alerts */
+    .alert {
+      padding: 11px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      border: 1px solid transparent;
+    }
+    .alert-info { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+    .alert-warning { background: var(--warning-bg); border-color: #fde68a; color: #92400e; }
+
+    /* Driver Cards */
+    .driver-grid { display: flex; flex-direction: column; gap: 14px; }
+    .driver-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .driver-head {
+      padding: 13px 16px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .driver-head:hover { background: #f1f5f9; }
+    .driver-title { display: flex; align-items: center; gap: 10px; }
+    .driver-color-bar { width: 6px; height: 34px; border-radius: 4px; flex-shrink: 0; }
+    .driver-name { font-size: 15px; font-weight: 700; }
+    .driver-sub { font-size: 12px; color: var(--text-muted); }
+
+    .driver-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      align-items: center;
+    }
+    .driver-stats strong { color: var(--text); font-size: 13.5px; }
+
+    .progress-bar {
+      width: 90px; height: 7px;
+      background: #e2e8f0; border-radius: 999px;
+      overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 5px;
+    }
+    .progress-fill { height: 100%; border-radius: 999px; }
+
+    .driver-body { padding: 14px 16px; overflow-x: auto; }
+    .trip-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px; font-weight: 700;
+      background: #e2e8f0; color: #334155;
+      margin-bottom: 8px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 14px; }
+    table:last-child { margin-bottom: 0; }
+    th, td { padding: 7px 9px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-weight: 700; color: var(--text-muted); background: var(--surface-2); font-size: 11.5px; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8fafc; }
+
+    .depot-icon-div {
+      background: #0f172a;
+      color: #facc15;
+      border: 3px solid #facc15;
+      border-radius: 50%;
+      width: 28px !important;
+      height: 28px !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    @media print {
+      .topbar, .sidebar, .map-filter-bar { display: none !important; }
+      .container { grid-template-columns: 1fr; padding: 0; }
+      #map { height: 380px; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-badge">VRP</div>
+    <div>
+      <h1>Optymalizacja Tras Dostaw — Hurtownia Siedlce</h1>
+      <p>Grupowanie azymutalne (Sweep) + Najbliższy Sąsiad • Haversine × 1.3 • 100% lokalnie (bez zewnętrznych map)</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <button class="btn btn-primary" id="btnRecalc">Przelicz trasy</button>
+    <button class="btn btn-success" id="btnExportCsv">Eksportuj trasy (CSV)</button>
+    <button class="btn btn-outline-dark" id="btnPrint">Drukuj raport</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- PANEL BOCZNY -->
+  <aside class="sidebar">
+    <div class="card">
+      <div class="card-header hdr-blue">
+        <h2 class="card-title">Parametry algorytmu</h2>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="form-label" for="optTripMode">Tryb przydziału ładunków</label>
+          <select id="optTripMode" class="form-control">
+            <option value="multi">Wielokrotne kursy (wszystkie 80 zamówień)</option>
+            <option value="single">Maks. 1 kurs na pojazd (limit 10 500 kg)</option>
+          </select>
+          <div class="hint" id="modeHint"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="optRoadFactor">Krętość dróg</label>
+            <input type="number" id="optRoadFactor" class="form-control" value="1.3" min="1.0" max="2.5" step="0.05" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="optFuelPrice">Cena paliwa (zł/l)</label>
+            <input type="number" id="optFuelPrice" class="form-control" value="6.50" min="1" max="20" step="0.10" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="optStartAngle">Kąt początkowy azymutu (°)</label>
+          <input type="number" id="optStartAngle" class="form-control" value="0" min="0" max="359" step="15" />
+          <div class="hint">0° = Północ, 90° = Wschód, 180° = Południe, 270° = Zachód</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header hdr-emerald">
+        <h2 class="card-title">Wczytaj własne pliki CSV</h2>
+      </div>
+      <div class="card-body">
+        <div class="file-box">
+          <label for="fileFleet">Plik floty (flota.csv)</label>
+          <input type="file" id="fileFleet" accept=".csv,.txt" />
+        </div>
+        <div class="file-box">
+          <label for="fileOrders">Plik zamówień (zamowienia.csv)</label>
+          <input type="file" id="fileOrders" accept=".csv,.txt" />
+        </div>
+        <button class="btn btn-outline btn-sm" id="btnReset" style="width:100%; justify-content:center;">
+          Przywróć domyślne dane (Siedlce)
+        </button>
+        <div class="hint" style="margin-top:8px;">
+          Wymagany separator: średnik <code>;</code>, kodowanie UTF-8.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header hdr-violet">
+        <h2 class="card-title">Podsumowanie floty</h2>
+      </div>
+      <div class="card-body" id="sidebarFleetList" style="font-size:12.5px;"></div>
+    </div>
+  </aside>
+
+  <!-- GŁÓWNY DASHBOARD -->
+  <main class="main">
+    <!-- Kafelki KPI -->
+    <section class="kpi-grid">
+      <div class="kpi-card kpi-blue">
+        <div class="kpi-label">Łączny dystans</div>
+        <div class="kpi-value" id="kpiDistance">—</div>
+        <div class="kpi-sub" id="kpiDistanceSub">—</div>
+      </div>
+      <div class="kpi-card kpi-emerald">
+        <div class="kpi-label">Łączna waga dostaw</div>
+        <div class="kpi-value" id="kpiWeight">—</div>
+        <div class="kpi-sub" id="kpiOrdersSub">—</div>
+      </div>
+      <div class="kpi-card kpi-amber">
+        <div class="kpi-label">Całkowity koszt paliwa</div>
+        <div class="kpi-value" id="kpiFuelCost">—</div>
+        <div class="kpi-sub" id="kpiFuelLiters">—</div>
+      </div>
+      <div class="kpi-card kpi-violet">
+        <div class="kpi-label">Średnie zapełnienie</div>
+        <div class="kpi-value" id="kpiUtil">—</div>
+        <div class="kpi-sub" id="kpiTripsSub">—</div>
+      </div>
+    </section>
+
+    <div id="infoBanner"></div>
+
+    <!-- Własna mapa wektorowa -->
+    <section class="card">
+      <div class="card-header hdr-indigo">
+        <h2 class="card-title">Mapa tras dostaw — Region Siedlecki (wg współrzędnych GPS zamówień)</h2>
+        <div style="display:flex; gap:12px; align-items:center; font-size:12px; flex-wrap:wrap; color:#e2e8f0;">
+          <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+            <input type="checkbox" id="chkMapBg" checked /> Tło mapy
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+            <input type="checkbox" id="chkGridRings" checked /> Siatka i okręgi km
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+            <input type="checkbox" id="chkCityLabels" checked /> Nazwy miejscowości
+          </label>
+          <button class="btn btn-outline-dark btn-sm" id="btnFitMap">Wyśrodkuj mapę</button>
+        </div>
+      </div>
+      <div class="map-wrap">
+        <canvas id="vrpMap"></canvas>
+        <div class="map-controls">
+          <button class="map-btn" id="btnZoomIn" title="Przybliż">+</button>
+          <button class="map-btn" id="btnZoomOut" title="Oddal">−</button>
+        </div>
+        <div class="map-tooltip" id="mapTooltip"></div>
+      </div>
+      <div class="map-filter-bar" id="mapFilterBar"></div>
+    </section>
+
+    <!-- Karty kierowców -->
+    <section class="driver-grid" id="driverCards"></section>
+  </main>
+</div>
+
+<script>
+// ============================================================================
+// 1. WBUDOWANE DANE DOMYŚLNE (flota.csv & zamowienia.csv)
+// ============================================================================
+const DEFAULT_FLEET_CSV = `ID_pojazdu;Model_pojazdu;Kierowca;Ladownosc_kg;Baza_Miasto;Baza_Lat;Baza_Lon;Spalanie_l_100km
+AUTO-01;Fiat Ducato;Jan Kowalski;1500;Siedlce;52.1677;22.2901;9.5
+AUTO-02;Mercedes Sprinter;Piotr Nowak;2000;Siedlce;52.1677;22.2901;11.0
+AUTO-03;Renault Master;Marek Wiśniewski;1500;Siedlce;52.1677;22.2901;9.8
+AUTO-04;Iveco Daily;Tomasz Zieliński;2500;Siedlce;52.1677;22.2901;12.5
+AUTO-05;MAN TGL;Krzysztof Wójcik;3000;Siedlce;52.1677;22.2901;15.0`;
+
+const DEFAULT_ORDERS_CSV = `ID_zamowienia;Klient;Miejscowosc;Waga_kg;Lat;Lon
+ZAM-01;Sklep Spożywczy Groszek;Siedlce - Centrum;120;52.1650;22.2850
+ZAM-02;Market Dino;Siedlce - Sekuła;240;52.1480;22.2750
+ZAM-03;Delikatesy Centrum;Siedlce - Północ;180;52.1820;22.2920
+ZAM-04;Hurtownia Bud-Max;Nowe Iganie;310;52.1660;22.2150
+ZAM-05;Sklep ABC;Białki;95;52.1250;22.2780
+ZAM-06;Piekarnia Złoty Kłos;Stok Lacki;150;52.1620;22.3450
+ZAM-07;Restauracja Pod Dębem;Strzała;85;52.1950;22.2700
+ZAM-08;Sklep Lewiatan;Żelków-Kolonia;210;52.1450;22.2350
+ZAM-09;Markecik U Basi;Wiśniew;140;52.0850;22.2880
+ZAM-10;Zakład Przetwórstwa;Radomyśl;290;52.0350;22.3300
+ZAM-11;Sklep Odido;Zbuczyn;110;52.1450;22.4650
+ZAM-12;FHU Trans-Bud;Krzesk-Królowa Niwa;260;52.1150;22.5300
+ZAM-13;Gastronomia Smak;Mordy;130;52.2120;22.5150
+ZAM-14;Sklep Żabka;Krzymosze;75;52.1850;22.4100
+ZAM-15;Hurtownia Chem-Tech;Paprotnia;220;52.2850;22.4450
+ZAM-16;Sklep Topaz;Korczew;190;52.3450;22.6150
+ZAM-17;Bar Mleczny;Przesmyki;90;52.2650;22.5750
+ZAM-18;PPHU Agro-Plon;Łosice;280;52.2120;22.7150
+ZAM-19;Sklep Spożywczy;Huszlew;115;52.1350;22.7950
+ZAM-20;Market Mila;Olszanka;250;52.1450;22.6750
+ZAM-21;Sklep Wielobranżowy;Platerów;160;52.2950;22.8150
+ZAM-22;Gospoda Staropolska;Sarnaki;80;52.3250;22.8850
+ZAM-23;Sklep Carrefour Express;Konstantynów;175;52.2080;23.0850
+ZAM-24;Hurtownia Elektryczna;Janów Podlaski;230;52.1950;23.2100
+ZAM-25;Sklep Polomarket;Biała Podlaska;200;52.0350;23.1150
+ZAM-26;Zakład Mięsny;Leśna Podlaska;270;52.1350;23.0250
+ZAM-27;Sklep Spożywczy;Międzyrzec Podlaski;95;51.9850;22.7850
+ZAM-28;Kawiarnia Aroma;Drelów;50;51.9150;22.8650
+ZAM-29;Market Stokrotka;Kąkolewnica;215;51.9050;22.7050
+ZAM-30;Sklep Chata Polska;Trzebieszów;135;51.9950;22.5550
+ZAM-31;FHU Metal-Zbyt;Łuków - Centrum;245;51.9250;22.3850
+ZAM-32;Sklep Biedronka;Łuków - Północ;295;51.9450;22.3750
+ZAM-33;Pizzeria Da Grasso;Stanin;65;51.8850;22.2150
+ZAM-34;Sklep Spożywczy;Krzywda;105;51.7950;22.1050
+ZAM-35;Hurtownia Rolnicza;Wojcieszków;265;51.7650;22.2850
+ZAM-36;Sklep Gama;Adamów;155;51.7450;22.2650
+ZAM-37;Market Netto;Stoczek Łukowski;235;51.9650;21.9650
+ZAM-38;Sklep Nasz Sklep;Wodynie;110;52.0450;22.0650
+ZAM-39;PPHU Drew-Max;Domanice;285;52.0450;22.1850
+ZAM-40;Sklep Livio;Skórzec;125;52.0950;22.1350
+ZAM-41;Restauracja Zacisze;Kotuń;70;52.1850;22.0750
+ZAM-42;Sklep Spożywczy;Broszków;90;52.1750;22.1250
+ZAM-43;Hurtownia Opakowań;Mrozy;205;52.1650;21.8050
+ZAM-44;Sklep Intermarche;Kałuszyn;255;52.2050;21.8150
+ZAM-45;Delikatesy;Cegłów;145;52.1450;21.7350
+ZAM-46;Sklep ABC;Mińsk Mazowiecki - Wschód;130;52.1750;21.5950
+ZAM-47;Market Dino;Mińsk Mazowiecki - Centrum;195;52.1820;21.5650
+ZAM-48;Sklep Żabka;Latowicz;60;52.0150;21.7750
+ZAM-49;Hurtownia Materiałów;Siennica;240;52.0950;21.6250
+ZAM-50;Sklep Spożywczy;Dobre;185;52.3250;21.6750
+ZAM-51;Piekarnia Rzemieślnicza;Stanisławów;115;52.2850;21.5550
+ZAM-52;Sklep Topaz;Węgrów - Centrum;210;52.3980;22.0150
+ZAM-53;Market Auchan;Węgrów - Południe;275;52.3850;22.0250
+ZAM-54;Sklep Odido;Liw;85;52.3750;21.9750
+ZAM-55;FHU Auto-Części;Grębków;165;52.2750;21.9350
+ZAM-56;Sklep Lewiatan;Mokobody;120;52.2750;22.1150
+ZAM-57;Gastronomia Bistro;Niwiski;75;52.2450;22.1650
+ZAM-58;Sklep Spożywczy;Suchożebry;100;52.2650;22.2450
+ZAM-59;Hurtownia Spożywcza;Bielany;225;52.3450;22.2550
+ZAM-60;Sklep Groszek;Sokołów Podlaski - Centrum;90;52.4050;22.2480
+ZAM-61;Market Biedronka;Sokołów Podlaski - Północ;260;52.4180;22.2520
+ZAM-62;Sklep ABC;Repki;80;52.3950;22.3950
+ZAM-63;PPHU Pol-Bud;Sabnie;230;52.4850;22.2850
+ZAM-64;Sklep Żabka;Sterdyń;65;52.5650;22.2950
+ZAM-65;Restauracja Leśna;Ceranów;95;52.6350;22.2350
+ZAM-66;Sklep Nasz Sklep;Kosów Lacki;110;52.5950;22.1450
+ZAM-67;Hurtownia Napojów;Miedzna;250;52.4550;22.0650
+ZAM-68;Sklep Dino;Stoczek Węgrowski;170;52.5450;21.9450
+ZAM-69;Sklep Spożywczy;Sadowne;85;52.6350;21.8450
+ZAM-70;Market Topaz;Łochów;150;52.5350;21.6850
+ZAM-71;Sklep Odido;Korytnica;95;52.4150;21.8450
+ZAM-72;Piekarnia Familijna;Wierzbno;125;52.3450;21.8250
+ZAM-73;Sklep Lewiatan;Zbuczyn - Kolonia;115;52.1350;22.4850
+ZAM-74;FHU Rol-Tech;Domanice - Centrum;215;52.0350;22.1950
+ZAM-75;Sklep Żabka;Siedlce - Zachód;60;52.1680;22.2550
+ZAM-76;Hurtownia Meblowa;Siedlce - Wschód;240;52.1690;22.3150
+ZAM-77;Sklep Spożywczy;Golice;105;52.2050;22.3250
+ZAM-78;Market Stokrotka;Pruszyn;165;52.2150;22.3750
+ZAM-79;Sklep Gama;Czuryły;130;52.1450;22.4150
+ZAM-80;Delikatesy;Tarcze;140;52.1250;22.3950`;
+
+const VEHICLE_COLORS = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777'];
+
+const state = {
+  fleet: [],
+  orders: [],
+  vehiclePlans: [],
+  unassigned: [],
+  selectedVehicleId: null,
+  map: {
+    centerLat: 52.1677,
+    centerLon: 22.2901,
+    zoom: 9.2,
+    isDragging: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    dragStartCenterLat: 52.1677,
+    dragStartCenterLon: 22.2901,
+    hoverOrderId: null,
+    screenPoints: []
+  }
+};
+
+// ============================================================================
+// 2. PARSOWANIE CSV & GEODEZJA (HAVERSINE + AZYMUT)
+// ============================================================================
+function parseCSV(text) {
+  const clean = text.replace(/^\uFEFF/, '').trim();
+  const lines = clean.split(/\r?\n/).filter(l => l.trim().length > 0);
+  if (lines.length < 2) return [];
+  const delim = lines[0].includes(';') ? ';' : ',';
+  const headers = lines[0].split(delim).map(h => h.trim());
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(delim).map(c => c.trim());
+    const obj = {};
+    headers.forEach((h, idx) => { obj[h] = cols[idx] ?? ''; });
+    rows.push(obj);
+  }
+  return rows;
+}
+
+function loadFleet(csvText) {
+  state.fleet = parseCSV(csvText).map((r, idx) => ({
+    id: r.ID_pojazdu,
+    model: r.Model_pojazdu,
+    driver: r.Kierowca,
+    capacity: parseFloat(String(r.Ladownosc_kg).replace(',', '.')) || 0,
+    baseCity: r.Baza_Miasto || 'Siedlce',
+    baseLat: parseFloat(String(r.Baza_Lat).replace(',', '.')) || 52.1677,
+    baseLon: parseFloat(String(r.Baza_Lon).replace(',', '.')) || 22.2901,
+    fuelRate: parseFloat(String(r.Spalanie_l_100km).replace(',', '.')) || 10,
+    color: VEHICLE_COLORS[idx % VEHICLE_COLORS.length]
+  })).filter(v => v.id && v.capacity > 0);
+}
+
+function loadOrders(csvText) {
+  state.orders = parseCSV(csvText).map(r => ({
+    id: r.ID_zamowienia,
+    client: r.Klient,
+    city: r.Miejscowosc,
+    weight: parseFloat(String(r.Waga_kg).replace(',', '.')) || 0,
+    lat: parseFloat(String(r.Lat).replace(',', '.')),
+    lon: parseFloat(String(r.Lon).replace(',', '.'))
+  })).filter(o => o.id && !isNaN(o.lat) && !isNaN(o.lon));
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371.0;
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function calcAzimuth(lat1, lon1, lat2, lon2) {
+  const toRad = d => d * Math.PI / 180;
+  const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+  const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+            Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+
+// ============================================================================
+// 3. ALGORYTM VRP: AZYMUT (SWEEP) + NAJBLIŻSZY SĄSIAD (NEAREST NEIGHBOR)
+// ============================================================================
+function solveVRP() {
+  if (state.fleet.length === 0 || state.orders.length === 0) return;
+
+  const roadFactor = Math.max(1.0, parseFloat(document.getElementById('optRoadFactor').value) || 1.3);
+  const fuelPrice = Math.max(0.1, parseFloat(document.getElementById('optFuelPrice').value) || 6.50);
+  const tripMode = document.getElementById('optTripMode').value;
+  const startAngle = parseFloat(document.getElementById('optStartAngle').value) || 0;
+
+  const depot = {
+    lat: state.fleet[0].baseLat,
+    lon: state.fleet[0].baseLon,
+    city: state.fleet[0].baseCity
+  };
+
+  const distKm = (lat1, lon1, lat2, lon2) => haversineKm(lat1, lon1, lat2, lon2) * roadFactor;
+
+  // 1. Oblicz azymut od bazy w Siedlcach i posortuj zamówienia kątowo
+  const sortedOrders = state.orders.map(o => ({
+    ...o,
+    azimuth: calcAzimuth(depot.lat, depot.lon, o.lat, o.lon),
+    relAngle: (calcAzimuth(depot.lat, depot.lon, o.lat, o.lon) - startAngle + 360) % 360
+  })).sort((a, b) => a.relAngle - b.relAngle);
+
+  // 2. Algorytm Najbliższego Sąsiada (Nearest Neighbor) dla listy punktów
+  function orderNearestNeighbor(items) {
+    if (items.length === 0) return { stops: [], distance: 0 };
+    const remaining = [...items];
+    const stops = [];
+    let curLat = depot.lat;
+    let curLon = depot.lon;
+    let totalDist = 0;
+
+    while (remaining.length > 0) {
+      let bestIdx = 0;
+      let bestD = Infinity;
+      for (let i = 0; i < remaining.length; i++) {
+        const d = distKm(curLat, curLon, remaining[i].lat, remaining[i].lon);
+        if (d < bestD) {
+          bestD = d;
+          bestIdx = i;
+        }
+      }
+      const chosen = remaining.splice(bestIdx, 1)[0];
+      stops.push({ ...chosen, legKm: bestD });
+      totalDist += bestD;
+      curLat = chosen.lat;
+      curLon = chosen.lon;
+    }
+
+    const returnKm = distKm(curLat, curLon, depot.lat, depot.lon);
+    totalDist += returnKm;
+    return { stops, distance: totalDist, returnKm };
+  }
+
+  // 3. Grupowanie azymutalne (Sweep) między 5 pojazdów z poszanowaniem ładowności
+  const plans = state.fleet.map(v => ({
+    vehicle: v,
+    trips: [],
+    totalOrders: 0,
+    totalWeight: 0,
+    totalDistance: 0,
+    totalFuel: 0,
+    totalCost: 0
+  }));
+
+  const unassigned = [];
+  let cursor = 0;
+  let round = 1;
+
+  while (cursor < sortedOrders.length) {
+    if (tripMode === 'single' && round > 1) {
+      while (cursor < sortedOrders.length) {
+        unassigned.push(sortedOrders[cursor++]);
+      }
+      break;
+    }
+
+    let progressedInRound = false;
+    for (let vIdx = 0; vIdx < plans.length && cursor < sortedOrders.length; vIdx++) {
+      const cap = plans[vIdx].vehicle.capacity;
+      const chunk = [];
+      let w = 0;
+
+      while (cursor < sortedOrders.length) {
+        const nextOrder = sortedOrders[cursor];
+        if (nextOrder.weight > cap && chunk.length === 0) {
+          // Pojedyncze zamówienie cięższe niż ładowność tego auta — sprawdź czy w ogóle jakieś auto je zmieści
+          const maxFleetCap = Math.max(...state.fleet.map(f => f.capacity));
+          if (nextOrder.weight > maxFleetCap) {
+            unassigned.push(nextOrder);
+            cursor++;
+            continue;
+          }
+          break;
+        }
+        if (w + nextOrder.weight <= cap) {
+          chunk.push(nextOrder);
+          w += nextOrder.weight;
+          cursor++;
+          progressedInRound = true;
+        } else {
+          break;
+        }
+      }
+
+      if (chunk.length > 0) {
+        const nn = orderNearestNeighbor(chunk);
+        const fuel = (nn.distance * plans[vIdx].vehicle.fuelRate) / 100;
+        const cost = fuel * fuelPrice;
+        plans[vIdx].trips.push({
+          tripNo: plans[vIdx].trips.length + 1,
+          stops: nn.stops,
+          weight: w,
+          distance: nn.distance,
+          returnKm: nn.returnKm,
+          fuel,
+          cost,
+          utilizationPct: (w / cap) * 100
+        });
+      }
+    }
+
+    if (!progressedInRound && cursor < sortedOrders.length) {
+      // Zabezpieczenie przed pętlą nieskończoną przy nietypowych danych
+      unassigned.push(sortedOrders[cursor++]);
+    }
+    round++;
+  }
+
+  // Sumowanie statystyk każdego kierowcy
+  plans.forEach(p => {
+    p.totalOrders = p.trips.reduce((s, t) => s + t.stops.length, 0);
+    p.totalWeight = p.trips.reduce((s, t) => s + t.weight, 0);
+    p.totalDistance = p.trips.reduce((s, t) => s + t.distance, 0);
+    p.totalFuel = p.trips.reduce((s, t) => s + t.fuel, 0);
+    p.totalCost = p.trips.reduce((s, t) => s + t.cost, 0);
+  });
+
+  state.vehiclePlans = plans;
+  state.unassigned = unassigned;
+}
+
+// ============================================================================
+// 4. WŁASNA INTERAKTYWNA MAPA WEKTOROWA (CANVAS, 100% LOKALNA)
+// ============================================================================
+function lonToWorldX(lon, scale) {
+  return ((lon + 180) / 360) * scale;
+}
+function latToWorldY(lat, scale) {
+  const rad = lat * Math.PI / 180;
+  return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * scale;
+}
+function worldXToLon(x, scale) {
+  return (x / scale) * 360 - 180;
+}
+function worldYToLat(y, scale) {
+  const n = Math.PI - (2 * Math.PI * y) / scale;
+  return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+}
+
+function fitMapToOrders() {
+  if (state.orders.length === 0) return;
+  let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+  state.orders.forEach(o => {
+    if (o.lat < minLat) minLat = o.lat;
+    if (o.lat > maxLat) maxLat = o.lat;
+    if (o.lon < minLon) minLon = o.lon;
+    if (o.lon > maxLon) maxLon = o.lon;
+  });
+  state.map.centerLat = (minLat + maxLat) / 2;
+  state.map.centerLon = (minLon + maxLon) / 2;
+
+  const canvas = document.getElementById('vrpMap');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const W = Math.max(300, rect.width - 70);
+  const H = Math.max(250, rect.height - 70);
+
+  // Dobierz powiększenie tak, aby wszystkie punkty mieściły się w oknie
+  let z = 11.5;
+  while (z > 6.5) {
+    const sc = 256 * Math.pow(2, z);
+    const dx = Math.abs(lonToWorldX(maxLon, sc) - lonToWorldX(minLon, sc));
+    const dy = Math.abs(latToWorldY(minLat, sc) - latToWorldY(maxLat, sc));
+    if (dx <= W && dy <= H) break;
+    z -= 0.15;
+  }
+  state.map.zoom = z;
+  renderMap();
+}
+
+function renderMap() {
+  const canvas = document.getElementById('vrpMap');
+  if (!canvas) return;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const targetW = Math.floor(rect.width * dpr);
+  const targetH = Math.floor(rect.height * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = rect.width;
+  const H = rect.height;
+
+  const showBg = document.getElementById('chkMapBg').checked;
+  const showGrid = document.getElementById('chkGridRings').checked;
+  const showCityLabels = document.getElementById('chkCityLabels').checked;
+
+  // Pomocnicze funkcje rysowania gładkich krzywych i zaokrąglonych ramek
+  const drawSmoothPath = (pts, close = false) => {
+    if (pts.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    if (pts.length === 2) {
+      ctx.lineTo(pts[1].x, pts[1].y);
+    } else {
+      for (let i = 1; i < pts.length - 1; i++) {
+        const xc = (pts[i].x + pts[i + 1].x) / 2;
+        const yc = (pts[i].y + pts[i + 1].y) / 2;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x, last.y);
+    }
+    if (close) ctx.closePath();
+  };
+
+  const drawRoundRect = (x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  };
+
+  // Tło mapy (ciepły podkład kartograficzny z delikatnym gradientem)
+  if (showBg) {
+    const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, Math.max(W, H) * 0.75);
+    bgGrad.addColorStop(0, '#f7f8f2');
+    bgGrad.addColorStop(1, '#ecefe4');
+    ctx.fillStyle = bgGrad;
+  } else {
+    ctx.fillStyle = '#f8fafc';
+  }
+  ctx.fillRect(0, 0, W, H);
+
+  const zoom = state.map.zoom;
+  const scale = 256 * Math.pow(2, zoom);
+  const cx = lonToWorldX(state.map.centerLon, scale);
+  const cy = latToWorldY(state.map.centerLat, scale);
+
+  const toScreen = (lat, lon) => ({
+    x: W / 2 + (lonToWorldX(lon, scale) - cx),
+    y: H / 2 + (latToWorldY(lat, scale) - cy)
+  });
+
+  const depot = state.fleet[0]
+    ? { lat: state.fleet[0].baseLat, lon: state.fleet[0].baseLon, city: state.fleet[0].baseCity }
+    : { lat: 52.1677, lon: 22.2901, city: 'Siedlce' };
+  const depotPt = toScreen(depot.lat, depot.lon);
+
+  // 0. Kartograficzne tło regionu siedleckiego (lasy, miasta, rzeki, drogi krajowe i wojewódzkie)
+  if (showBg) {
+    ctx.save();
+
+    // Obszary leśne i parki krajobrazowe (wygładzone kontury)
+    const forests = [
+      [[52.31, 22.78], [52.36, 22.92], [52.32, 23.08], [52.24, 23.12], [52.19, 22.98], [52.24, 22.84]],
+      [[51.89, 22.18], [51.93, 22.34], [51.84, 22.35], [51.78, 22.26], [51.79, 22.14]],
+      [[52.53, 21.64], [52.66, 21.82], [52.63, 22.02], [52.53, 22.00], [52.48, 21.84]],
+      [[52.13, 21.74], [52.22, 21.84], [52.16, 21.96], [52.06, 21.88], [52.08, 21.76]],
+      [[52.06, 22.62], [52.14, 22.76], [52.04, 22.86], [51.96, 22.74]]
+    ];
+    ctx.fillStyle = '#d7ead0';
+    ctx.strokeStyle = '#bddab2';
+    ctx.lineWidth = 1.2;
+    forests.forEach(poly => {
+      const pts = poly.map(pt => toScreen(pt[0], pt[1]));
+      drawSmoothPath(pts, true);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Obszary zabudowane większych miast regionu
+    const towns = [
+      { name: 'SIEDLCE', lat: 52.1677, lon: 22.2901, r: 18 },
+      { name: 'Mińsk Maz.', lat: 52.180, lon: 21.575, r: 13 },
+      { name: 'Łuków', lat: 51.930, lon: 22.380, r: 12 },
+      { name: 'Sokołów Podl.', lat: 52.408, lon: 22.250, r: 11 },
+      { name: 'Węgrów', lat: 52.395, lon: 22.018, r: 11 },
+      { name: 'Biała Podlaska', lat: 52.035, lon: 23.115, r: 14 },
+      { name: 'Międzyrzec Podl.', lat: 51.985, lon: 22.785, r: 11 },
+      { name: 'Łosice', lat: 52.212, lon: 22.715, r: 10 }
+    ];
+    towns.forEach(t => {
+      const p = toScreen(t.lat, t.lon);
+      ctx.fillStyle = 'rgba(214, 211, 200, 0.65)';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, t.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(180, 176, 164, 0.7)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+
+    // Rzeki (gładkie krzywe z poświatą i podpisem)
+    const rivers = [
+      { name: 'rz. Bug', labelIdx: 2, w: 4.5, pts: [[52.18, 23.28], [52.25, 23.12], [52.34, 22.92], [52.37, 22.66], [52.45, 22.42], [52.58, 22.28], [52.66, 22.05], [52.66, 21.75]] },
+      { name: 'rz. Liwiec', labelIdx: 2, w: 3.0, pts: [[52.16, 22.44], [52.23, 22.20], [52.30, 22.06], [52.39, 21.97], [52.48, 21.84], [52.56, 21.64]] },
+      { name: 'Muchawka', labelIdx: 1, w: 2.0, pts: [[52.06, 22.31], [52.14, 22.27], [52.22, 22.22]] }
+    ];
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    rivers.forEach(riv => {
+      const pts = riv.pts.map(pt => toScreen(pt[0], pt[1]));
+      ctx.strokeStyle = '#bfdbfe';
+      ctx.lineWidth = riv.w + 3;
+      drawSmoothPath(pts);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#60a5fa';
+      ctx.lineWidth = riv.w;
+      drawSmoothPath(pts);
+      ctx.stroke();
+
+      const lp = pts[riv.labelIdx];
+      ctx.font = 'italic 600 10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillStyle = '#2563eb';
+      ctx.fillText(riv.name, lp.x + 6, lp.y - 5);
+    });
+
+    // Główne drogi regionu (podwójna obwiednia + tarcze drogowe)
+    const roads = [
+      { name: 'DK2', type: 'dk', w: 3.4, pts: [[52.182, 21.52], [52.175, 21.60], [52.205, 21.815], [52.1677, 22.2901], [52.145, 22.465], [51.985, 22.785], [52.035, 23.15]] },
+      { name: 'DK63', type: 'dk', w: 2.8, pts: [[52.565, 22.295], [52.408, 22.250], [52.265, 22.245], [52.1677, 22.2901], [52.085, 22.288], [51.930, 22.380], [51.765, 22.285]] },
+      { name: 'DK19', type: 'dk', w: 2.6, pts: [[52.325, 22.885], [52.212, 22.715], [51.985, 22.785], [51.905, 22.705]] },
+      { name: 'DW698', type: 'dw', w: 2.2, pts: [[52.1677, 22.2901], [52.212, 22.515], [52.212, 22.715], [52.208, 23.085], [52.195, 23.210]] },
+      { name: 'DW637', type: 'dw', w: 2.0, pts: [[52.285, 21.555], [52.325, 21.675], [52.375, 21.975], [52.398, 22.015]] }
+    ];
+
+    roads.forEach(rd => {
+      const pts = rd.pts.map(pt => toScreen(pt[0], pt[1]));
+      // Zewnętrzna obwiednia
+      ctx.strokeStyle = rd.type === 'dk' ? '#d97706' : '#94a3b8';
+      ctx.lineWidth = rd.w + 2.2;
+      drawSmoothPath(pts);
+      ctx.stroke();
+
+      // Wewnętrzne wypełnienie drogi
+      ctx.strokeStyle = rd.type === 'dk' ? '#fde68a' : '#ffffff';
+      ctx.lineWidth = rd.w;
+      drawSmoothPath(pts);
+      ctx.stroke();
+
+      // Tarcza z numerem drogi
+      const midPt = pts[Math.floor(pts.length / 2)];
+      ctx.font = 'bold 9px sans-serif';
+      const tw = ctx.measureText(rd.name).width;
+      const bw = tw + 10, bh = 15;
+      drawRoundRect(midPt.x - bw / 2, midPt.y - bh / 2, bw, bh, 3);
+      ctx.fillStyle = rd.type === 'dk' ? '#dc2626' : '#eab308';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = rd.type === 'dk' ? '#ffffff' : '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(rd.name, midPt.x, midPt.y + 0.5);
+    });
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.restore();
+  }
+
+  // 1. Siatka geograficzna + okręgi odległości od bazy w Siedlcach
+  if (showGrid) {
+    ctx.save();
+    ctx.strokeStyle = showBg ? 'rgba(148, 163, 184, 0.35)' : '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillStyle = '#64748b';
+
+    const stepDeg = zoom > 10.5 ? 0.05 : (zoom > 9 ? 0.1 : 0.2);
+    const minLonView = worldXToLon(cx - W / 2, scale);
+    const maxLonView = worldXToLon(cx + W / 2, scale);
+    const minLatView = worldYToLat(cy + H / 2, scale);
+    const maxLatView = worldYToLat(cy - H / 2, scale);
+
+    const startLat = Math.floor(minLatView / stepDeg) * stepDeg;
+    for (let lat = startLat; lat <= maxLatView; lat += stepDeg) {
+      const p = toScreen(lat, depot.lon);
+      ctx.beginPath(); ctx.moveTo(0, p.y); ctx.lineTo(W, p.y); ctx.stroke();
+      ctx.fillText(`${lat.toFixed(2)}°N`, 8, p.y - 3);
+    }
+
+    const startLon = Math.floor(minLonView / stepDeg) * stepDeg;
+    for (let lon = startLon; lon <= maxLonView; lon += stepDeg) {
+      const p = toScreen(depot.lat, lon);
+      ctx.beginPath(); ctx.moveTo(p.x, 0); ctx.lineTo(p.x, H); ctx.stroke();
+      ctx.fillText(`${lon.toFixed(2)}°E`, p.x + 4, 14);
+    }
+
+    // Okręgi odległości od bazy: 15, 30, 45, 60 km
+    const kmPerDegLat = 111.32;
+    [15, 30, 45, 60].forEach(km => {
+      const edgePt = toScreen(depot.lat + km / kmPerDegLat, depot.lon);
+      const rPx = Math.abs(depotPt.y - edgePt.y);
+      ctx.beginPath();
+      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+      ctx.arc(depotPt.x, depotPt.y, rPx, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 10px sans-serif';
+      ctx.fillText(`${km} km`, depotPt.x + 5, depotPt.y - rPx + 11);
+    });
+    ctx.restore();
+  }
+
+  // 2. Rysowanie tras pojazdów (z białą obwiednią dla pełnej czytelności)
+  const stopMeta = new Map();
+  state.vehiclePlans.forEach(plan => {
+    const v = plan.vehicle;
+    const isVisible = !state.selectedVehicleId || state.selectedVehicleId === v.id;
+
+    plan.trips.forEach(trip => {
+      const pts = [
+        depotPt,
+        ...trip.stops.map(s => toScreen(s.lat, s.lon)),
+        depotPt
+      ];
+
+      trip.stops.forEach((s, idx) => {
+        stopMeta.set(s.id, { vehicle: v, tripNo: trip.tripNo, stopNo: idx + 1, stop: s });
+      });
+
+      if (!isVisible) return;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Biała obwiednia pod linią trasy
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = (trip.tripNo === 1 ? 3.2 : 2.2) + 3;
+      if (trip.tripNo > 1) ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.stroke();
+
+      // Właściwa linia trasy
+      ctx.strokeStyle = v.color;
+      ctx.lineWidth = trip.tripNo === 1 ? 3.2 : 2.2;
+      ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Strzałki kierunkowe
+      ctx.fillStyle = v.color;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p1 = pts[i], p2 = pts[i + 1];
+        const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        if (len > 34) {
+          const mx = (p1.x + p2.x) / 2;
+          const my = (p1.y + p2.y) / 2;
+          const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+          ctx.save();
+          ctx.translate(mx, my);
+          ctx.rotate(ang);
+          ctx.beginPath();
+          ctx.moveTo(6.5, 0);
+          ctx.lineTo(-4.5, -4);
+          ctx.lineTo(-2.5, 0);
+          ctx.lineTo(-4.5, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    });
+  });
+
+  // 3. Rysowanie punktów adresowych (zamówień)
+  state.map.screenPoints = [];
+  const labelBoxes = [];
+
+  state.orders.forEach(o => {
+    const p = toScreen(o.lat, o.lon);
+    const meta = stopMeta.get(o.id);
+    const isVisible = !state.selectedVehicleId || (meta && meta.vehicle.id === state.selectedVehicleId);
+    const isHovered = state.map.hoverOrderId === o.id;
+    const color = meta ? meta.vehicle.color : '#64748b';
+    const showNum = state.selectedVehicleId && meta && isVisible;
+    const radius = isHovered ? 9 : (showNum ? 8.5 : (isVisible ? 6 : 3.5));
+
+    state.map.screenPoints.push({ order: o, meta, x: p.x, y: p.y });
+
+    ctx.save();
+    ctx.globalAlpha = isVisible ? 1.0 : 0.22;
+
+    if (isVisible) {
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1.5;
+    }
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    // Numer przystanku wewnątrz pinezki przy wybranym pojeździe
+    if (showNum) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(meta.stopNo), p.x, p.y + 0.5);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    }
+
+    // Podpis miejscowości bez nakładania się etykiet
+    if (showCityLabels && isVisible) {
+      const text = showNum ? o.city : o.city.split(' - ')[0];
+      ctx.font = '600 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      const tw = ctx.measureText(text).width;
+      const lx = p.x + radius + 4;
+      const ly = p.y + 3.5;
+      const box = { x1: lx - 3, y1: ly - 10, x2: lx + tw + 3, y2: ly + 4 };
+
+      const overlaps = !isHovered && labelBoxes.some(b =>
+        !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
+      );
+
+      if (!overlaps) {
+        labelBoxes.push(box);
+        drawRoundRect(box.x1, box.y1, tw + 6, 14, 3);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(text, lx, ly);
+      }
+    }
+    ctx.restore();
+  });
+
+  // 4. Baza w Siedlcach (ikona magazynu)
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  ctx.arc(depotPt.x, depotPt.y, 12.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#0f172a';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#facc15';
+  ctx.stroke();
+
+  ctx.fillStyle = '#facc15';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('B', depotPt.x, depotPt.y + 0.5);
+
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 11.5px sans-serif';
+  const bLabel = `BAZA: ${depot.city.toUpperCase()}`;
+  const bW = ctx.measureText(bLabel).width;
+  drawRoundRect(depotPt.x + 15, depotPt.y - 10, bW + 12, 20, 4);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+  ctx.fill();
+  ctx.fillStyle = '#facc15';
+  ctx.fillText(bLabel, depotPt.x + 21, depotPt.y + 0.5);
+  ctx.restore();
+
+  // 5. Elementy HUD: Róża wiatrów, Podziałka km, Legenda mapy
+  ctx.save();
+
+  // Róża wiatrów (lewy górny róg)
+  const compX = 34, compY = 44;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(compX, compY, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Grot północy
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.moveTo(compX, compY - 13);
+  ctx.lineTo(compX - 4, compY);
+  ctx.lineTo(compX + 4, compY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#64748b';
+  ctx.beginPath();
+  ctx.moveTo(compX, compY + 13);
+  ctx.lineTo(compX - 4, compY);
+  ctx.lineTo(compX + 4, compY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 9px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('N', compX, compY - 21);
+
+  // Dynamiczna podziałka skali (lewy dolny róg)
+  const p0 = toScreen(depot.lat, depot.lon);
+  const p10 = toScreen(depot.lat + 10 / 111.32, depot.lon);
+  const pxPer10Km = Math.abs(p0.y - p10.y);
+  const barKm = pxPer10Km < 45 ? 20 : 10;
+  const barPx = pxPer10Km * (barKm / 10);
+  const sx = 16, sy = H - 22;
+
+  drawRoundRect(sx - 6, sy - 18, barPx + 14, 28, 5);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.fill();
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy); ctx.lineTo(sx + barPx, sy);
+  ctx.moveTo(sx, sy - 4); ctx.lineTo(sx, sy + 2);
+  ctx.moveTo(sx + barPx, sy - 4); ctx.lineTo(sx + barPx, sy + 2);
+  ctx.stroke();
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`${barKm} km`, sx + 2, sy - 6);
+
+  // Kompaktowa legenda kartograficzna (prawy dolny róg)
+  const legW = 205, legH = 74;
+  const lx = W - legW - 12, ly = H - legH - 12;
+  drawRoundRect(lx, ly, legW, legH, 6);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.fill();
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillStyle = '#334155';
+  // Wiersz 1
+  ctx.fillStyle = '#fde68a'; ctx.fillRect(lx + 10, ly + 13, 18, 4);
+  ctx.fillStyle = '#334155'; ctx.fillText('Drogi DK', lx + 33, ly + 18);
+  ctx.fillStyle = '#60a5fa'; ctx.fillRect(lx + 100, ly + 13, 18, 4);
+  ctx.fillStyle = '#334155'; ctx.fillText('Rzeki', lx + 123, ly + 18);
+  // Wiersz 2
+  ctx.fillStyle = '#d7ead0'; ctx.fillRect(lx + 10, ly + 31, 18, 10);
+  ctx.fillStyle = '#334155'; ctx.fillText('Lasy', lx + 33, ly + 39);
+  ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(lx + 100, ly + 36); ctx.lineTo(lx + 118, ly + 36); ctx.stroke();
+  ctx.fillStyle = '#334155'; ctx.fillText('Kurs 1', lx + 123, ly + 39);
+  // Wiersz 3
+  ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.moveTo(lx + 10, ly + 56); ctx.lineTo(lx + 28, ly + 56); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#334155'; ctx.fillText('Kurs 2+', lx + 33, ly + 59);
+  ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(lx + 109, ly + 56, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#334155'; ctx.fillText('Baza Siedlce', lx + 123, ly + 59);
+
+  ctx.restore();
+}
+
+function setupMapInteractions() {
+  const canvas = document.getElementById('vrpMap');
+  const tooltip = document.getElementById('mapTooltip');
+
+  canvas.addEventListener('mousedown', (e) => {
+    state.map.isDragging = true;
+    state.map.dragStartX = e.clientX;
+    state.map.dragStartY = e.clientY;
+    state.map.dragStartCenterLat = state.map.centerLat;
+    state.map.dragStartCenterLon = state.map.centerLon;
+  });
+
+  window.addEventListener('mouseup', () => { state.map.isDragging = false; });
+
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const scale = 256 * Math.pow(2, state.map.zoom);
+
+    if (state.map.isDragging) {
+      const dx = e.clientX - state.map.dragStartX;
+      const dy = e.clientY - state.map.dragStartY;
+      const startCx = lonToWorldX(state.map.dragStartCenterLon, scale);
+      const startCy = latToWorldY(state.map.dragStartCenterLat, scale);
+      state.map.centerLon = worldXToLon(startCx - dx, scale);
+      state.map.centerLat = worldYToLat(startCy - dy, scale);
+      tooltip.style.display = 'none';
+      renderMap();
+      return;
+    }
+
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    let found = null;
+    let bestDist = 11;
+
+    for (const sp of state.map.screenPoints) {
+      const d = Math.hypot(mx - sp.x, my - sp.y);
+      if (d < bestDist) {
+        bestDist = d;
+        found = sp;
+      }
+    }
+
+    const foundId = found ? found.order.id : null;
+    if (foundId !== state.map.hoverOrderId) {
+      state.map.hoverOrderId = foundId;
+      renderMap();
+    }
+
+    if (found) {
+      const o = found.order;
+      const m = found.meta;
+      const routeInfo = m
+        ? `<span style="color:#93c5fd;">${m.vehicle.id} (${m.vehicle.driver}) • Kurs ${m.tripNo}, Punkt #${m.stopNo}</span>`
+        : `<span style="color:#fca5a5;">Nieprzypisane</span>`;
+      tooltip.innerHTML = `
+        <strong>${o.id} — ${o.client}</strong><br/>
+        Miejscowość: <strong>${o.city}</strong><br/>
+        Waga: <strong>${o.weight} kg</strong> • GPS: ${o.lat.toFixed(4)}, ${o.lon.toFixed(4)}<br/>
+        ${routeInfo}
+      `;
+      tooltip.style.left = `${Math.min(rect.width - 265, Math.max(8, mx + 14))}px`;
+      tooltip.style.top = `${Math.max(8, my - 14)}px`;
+      tooltip.style.display = 'block';
+    } else {
+      tooltip.style.display = 'none';
+    }
+  });
+
+  canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    for (const sp of state.map.screenPoints) {
+      if (Math.hypot(mx - sp.x, my - sp.y) < 10 && sp.meta) {
+        const vid = sp.meta.vehicle.id;
+        state.selectedVehicleId = state.selectedVehicleId === vid ? null : vid;
+        renderDashboard();
+        renderMap();
+        break;
+      }
+    }
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.35 : -0.35;
+    state.map.zoom = Math.min(13.5, Math.max(7.0, state.map.zoom + delta));
+    renderMap();
+  }, { passive: false });
+
+  document.getElementById('btnZoomIn').addEventListener('click', () => {
+    state.map.zoom = Math.min(13.5, state.map.zoom + 0.45);
+    renderMap();
+  });
+  document.getElementById('btnZoomOut').addEventListener('click', () => {
+    state.map.zoom = Math.max(7.0, state.map.zoom - 0.45);
+    renderMap();
+  });
+  document.getElementById('chkMapBg').addEventListener('change', renderMap);
+  document.getElementById('chkGridRings').addEventListener('change', renderMap);
+  document.getElementById('chkCityLabels').addEventListener('change', renderMap);
+  window.addEventListener('resize', renderMap);
+}
+
+// ============================================================================
+// 5. RENDEROWANIE DASHBOARDU I KART KIEROWCÓW
+// ============================================================================
+function renderDashboard() {
+  const totalFleetCap = state.fleet.reduce((s, v) => s + v.capacity, 0);
+  const totalOrdersWeight = state.orders.reduce((s, o) => s + o.weight, 0);
+  const tripMode = document.getElementById('optTripMode').value;
+
+  const modeHint = document.getElementById('modeHint');
+  if (totalOrdersWeight > totalFleetCap) {
+    modeHint.innerHTML = `Suma wag (<strong>${totalOrdersWeight.toLocaleString('pl-PL')} kg</strong>) przekracza ładowność 1 wyjazdu (<strong>${totalFleetCap.toLocaleString('pl-PL')} kg</strong>).`;
+  } else {
+    modeHint.textContent = `Wszystkie zamówienia (${totalOrdersWeight.toLocaleString('pl-PL')} kg) mieszczą się w 1 wyjeździe.`;
+  }
+
+  // Sidebar flota
+  document.getElementById('sidebarFleetList').innerHTML = state.fleet.map(v => `
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border);">
+      <div>
+        <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:${v.color}; margin-right:6px;"></span>
+        <strong>${v.id}</strong> (${v.driver})
+      </div>
+      <div style="color:var(--text-muted);">${v.capacity} kg • ${v.fuelRate} l/100</div>
+    </div>
+  `).join('') + `<div style="margin-top:8px; font-weight:700; display:flex; justify-content:space-between;"><span>Łączna ładowność (1 kurs):</span><span>${totalFleetCap.toLocaleString('pl-PL')} kg</span></div>`;
+
+  // KPIs
+  const totalDist = state.vehiclePlans.reduce((s, p) => s + p.totalDistance, 0);
+  const totalWeight = state.vehiclePlans.reduce((s, p) => s + p.totalWeight, 0);
+  const totalFuel = state.vehiclePlans.reduce((s, p) => s + p.totalFuel, 0);
+  const totalCost = state.vehiclePlans.reduce((s, p) => s + p.totalCost, 0);
+  const totalOrdersServed = state.vehiclePlans.reduce((s, p) => s + p.totalOrders, 0);
+  const allTrips = state.vehiclePlans.flatMap(p => p.trips);
+  const avgUtil = allTrips.length > 0
+    ? allTrips.reduce((s, t) => s + t.utilizationPct, 0) / allTrips.length
+    : 0;
+
+  document.getElementById('kpiDistance').textContent = `${totalDist.toFixed(1)} km`;
+  document.getElementById('kpiDistanceSub').textContent = `Współczynnik dróg: ${document.getElementById('optRoadFactor').value}x`;
+
+  document.getElementById('kpiWeight').textContent = `${Math.round(totalWeight).toLocaleString('pl-PL')} kg`;
+  document.getElementById('kpiOrdersSub').textContent = `Obsłużono ${totalOrdersServed} z ${state.orders.length} zamówień`;
+
+  document.getElementById('kpiFuelCost').textContent = `${totalCost.toFixed(2)} zł`;
+  document.getElementById('kpiFuelLiters').textContent = `Zużycie: ${totalFuel.toFixed(1)} l (po ${parseFloat(document.getElementById('optFuelPrice').value).toFixed(2)} zł/l)`;
+
+  document.getElementById('kpiUtil').textContent = `${avgUtil.toFixed(1)}%`;
+  document.getElementById('kpiTripsSub').textContent = `Liczba kursów: ${allTrips.length} (5 kierowców)`;
+
+  // Banner informacyjny
+  const banner = document.getElementById('infoBanner');
+  if (state.unassigned.length > 0) {
+    banner.innerHTML = `<div class="alert alert-warning"><strong>Uwaga:</strong> ${state.unassigned.length} zamówień (${state.unassigned.reduce((s, u) => s + u.weight, 0)} kg) nie zmieściło się w limicie 1 kursu na pojazd (${totalFleetCap.toLocaleString('pl-PL')} kg). Przełącz tryb na <em>Wielokrotne kursy</em>, aby dostarczyć wszystkie 80 zamówień.</div>`;
+  } else if (tripMode === 'multi' && allTrips.length > state.fleet.length) {
+    banner.innerHTML = `<div class="alert alert-info">Wszystkie <strong>${state.orders.length}</strong> zamówień (<strong>${totalOrdersWeight.toLocaleString('pl-PL')} kg</strong>) podzielono geograficznie wg azymutu bez przekroczenia ładowności żadnego pojazdu (wykonano łącznie <strong>${allTrips.length}</strong> kursów).</div>`;
+  } else {
+    banner.innerHTML = '';
+  }
+
+  // Pasek filtrowania pojazdów na mapie
+  const filterBar = document.getElementById('mapFilterBar');
+  filterBar.innerHTML = `<span style="font-size:12px; font-weight:600; color:var(--text-muted); margin-right:4px;">Pokaż na mapie:</span>`;
+  const allPill = document.createElement('button');
+  allPill.className = `vehicle-pill ${state.selectedVehicleId === null ? 'active' : ''}`;
+  allPill.textContent = 'Wszystkie pojazdy';
+  allPill.onclick = () => { state.selectedVehicleId = null; renderDashboard(); renderMap(); };
+  filterBar.appendChild(allPill);
+
+  state.fleet.forEach(v => {
+    const pill = document.createElement('button');
+    pill.className = `vehicle-pill ${state.selectedVehicleId === v.id ? 'active' : ''}`;
+    pill.innerHTML = `<span class="pill-dot" style="background:${v.color}"></span>${v.id} (${v.driver})`;
+    pill.onclick = () => {
+      state.selectedVehicleId = state.selectedVehicleId === v.id ? null : v.id;
+      renderDashboard();
+      renderMap();
+    };
+    filterBar.appendChild(pill);
+  });
+
+  // Karty kierowców
+  const cardsEl = document.getElementById('driverCards');
+  cardsEl.innerHTML = '';
+
+  state.vehiclePlans.forEach(plan => {
+    const v = plan.vehicle;
+    const avgDriverUtil = plan.trips.length > 0
+      ? plan.trips.reduce((s, t) => s + t.utilizationPct, 0) / plan.trips.length
+      : 0;
+    const barColor = avgDriverUtil > 92 ? '#dc2626' : (avgDriverUtil > 70 ? '#2563eb' : '#059669');
+
+    let tripsHtml = '';
+    plan.trips.forEach(trip => {
+      let rows = '';
+      trip.stops.forEach((s, idx) => {
+        rows += `
+          <tr>
+            <td><strong>${idx + 1}</strong></td>
+            <td><strong>${s.id}</strong></td>
+            <td>${s.city}</td>
+            <td>${s.client}</td>
+            <td>${s.weight} kg</td>
+            <td>${s.azimuth.toFixed(0)}°</td>
+            <td>${s.legKm.toFixed(1)} km</td>
+          </tr>
+        `;
+      });
+      rows += `
+        <tr style="background:#f8fafc; color:#64748b;">
+          <td>↩</td>
+          <td>BAZA</td>
+          <td>${v.baseCity}</td>
+          <td>Powrót do hurtowni</td>
+          <td>0 kg</td>
+          <td>—</td>
+          <td>${trip.returnKm.toFixed(1)} km</td>
+        </tr>
+      `;
+
+      tripsHtml += `
+        <div style="margin-bottom:14px;">
+          <div class="trip-badge" style="background:${v.color}18; color:${v.color}; border:1px solid ${v.color}44;">
+            Kurs ${trip.tripNo} • Zamówienia: ${trip.stops.length} • Ładunek: ${trip.weight} / ${v.capacity} kg (${trip.utilizationPct.toFixed(1)}%) • Dystans: ${trip.distance.toFixed(1)} km • Paliwo: ${trip.fuel.toFixed(1)} l (${trip.cost.toFixed(2)} zł)
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="background:${v.color}; color:#ffffff;">Lp.</th>
+                <th style="background:${v.color}; color:#ffffff;">ID</th>
+                <th style="background:${v.color}; color:#ffffff;">Miejscowość</th>
+                <th style="background:${v.color}; color:#ffffff;">Klient</th>
+                <th style="background:${v.color}; color:#ffffff;">Waga</th>
+                <th style="background:${v.color}; color:#ffffff;">Azymut</th>
+                <th style="background:${v.color}; color:#ffffff;">Odcinek</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    });
+
+    const card = document.createElement('div');
+    card.className = 'driver-card';
+    card.style.borderTop = `3px solid ${v.color}`;
+    card.innerHTML = `
+      <div class="driver-head" style="background:${v.color}12;">
+        <div class="driver-title">
+          <div class="driver-color-bar" style="background:${v.color}"></div>
+          <div>
+            <div class="driver-name" style="color:${v.color};">${v.id} — ${v.driver} (${v.model})</div>
+            <div class="driver-sub">Ładowność: ${v.capacity} kg • Spalanie: ${v.fuelRate} l/100km • Kursy: ${plan.trips.length}</div>
+          </div>
+        </div>
+        <div class="driver-stats">
+          <span>Zamówienia: <strong>${plan.totalOrders}</strong></span>
+          <span>Waga: <strong>${plan.totalWeight} kg</strong></span>
+          <span>Śr. zapełnienie: <strong>${avgDriverUtil.toFixed(0)}%</strong>
+            <span class="progress-bar"><span class="progress-fill" style="width:${Math.min(100, avgDriverUtil)}%; background:${barColor};"></span></span>
+          </span>
+          <span>Dystans: <strong>${plan.totalDistance.toFixed(1)} km</strong></span>
+          <span>Paliwo: <strong>${plan.totalFuel.toFixed(1)} l</strong></span>
+          <span>Koszt: <strong>${plan.totalCost.toFixed(2)} zł</strong></span>
+        </div>
+      </div>
+      <div class="driver-body">
+        ${tripsHtml || '<div class="hint">Brak przypisanych kursów.</div>'}
+      </div>
+    `;
+
+    card.querySelector('.driver-head').addEventListener('click', () => {
+      state.selectedVehicleId = state.selectedVehicleId === v.id ? null : v.id;
+      renderDashboard();
+      renderMap();
+    });
+
+    cardsEl.appendChild(card);
+  });
+}
+
+// ============================================================================
+// 6. EKSPORT CSV (UTF-8 BOM, SEPARATOR ";")
+// ============================================================================
+function exportToCSV() {
+  const lines = [
+    'ID_pojazdu;Model_pojazdu;Kierowca;Kurs;Kolejnosc;ID_zamowienia;Miejscowosc;Klient;Waga_kg;Dystans_odcinka_km;Zuzycie_paliwa_kursu_l;Koszt_paliwa_kursu_PLN'
+  ];
+
+  state.vehiclePlans.forEach(plan => {
+    const v = plan.vehicle;
+    plan.trips.forEach(trip => {
+      trip.stops.forEach((s, idx) => {
+        lines.push([
+          v.id,
+          v.model,
+          v.driver,
+          trip.tripNo,
+          idx + 1,
+          s.id,
+          s.city,
+          s.client,
+          s.weight,
+          s.legKm.toFixed(2).replace('.', ','),
+          idx === 0 ? trip.fuel.toFixed(2).replace('.', ',') : '',
+          idx === 0 ? trip.cost.toFixed(2).replace('.', ',') : ''
+        ].join(';'));
+      });
+    });
+  });
+
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'trasy_vrp_siedlce.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================================
+// 7. INICJALIZACJA I OBSŁUGA ZDARZEŃ
+// ============================================================================
+function recalculateAll() {
+  solveVRP();
+  renderDashboard();
+  renderMap();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadFleet(DEFAULT_FLEET_CSV);
+  loadOrders(DEFAULT_ORDERS_CSV);
+  setupMapInteractions();
+  recalculateAll();
+  fitMapToOrders();
+
+  document.getElementById('btnRecalc').addEventListener('click', recalculateAll);
+  document.getElementById('optTripMode').addEventListener('change', recalculateAll);
+  document.getElementById('optRoadFactor').addEventListener('change', recalculateAll);
+  document.getElementById('optFuelPrice').addEventListener('change', recalculateAll);
+  document.getElementById('optStartAngle').addEventListener('change', recalculateAll);
+  document.getElementById('btnExportCsv').addEventListener('click', exportToCSV);
+  document.getElementById('btnPrint').addEventListener('click', () => window.print());
+  document.getElementById('btnFitMap').addEventListener('click', () => {
+    state.selectedVehicleId = null;
+    renderDashboard();
+    fitMapToOrders();
+  });
+
+  document.getElementById('btnReset').addEventListener('click', () => {
+    loadFleet(DEFAULT_FLEET_CSV);
+    loadOrders(DEFAULT_ORDERS_CSV);
+    document.getElementById('fileFleet').value = '';
+    document.getElementById('fileOrders').value = '';
+    state.selectedVehicleId = null;
+    recalculateAll();
+  });
+
+  document.getElementById('fileFleet').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => { loadFleet(ev.target.result); recalculateAll(); };
+    reader.readAsText(file, 'UTF-8');
+  });
+
+  document.getElementById('fileOrders').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => { loadOrders(ev.target.result); recalculateAll(); };
+    reader.readAsText(file, 'UTF-8');
+  });
+});
+</script>
+</body>
+</html>
